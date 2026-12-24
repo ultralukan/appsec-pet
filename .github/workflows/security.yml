@@ -74,18 +74,24 @@ jobs:
           npm install
           npm start &
           sleep 15
+          curl -f http://localhost:3000/health || (echo "Server not up"; exit 1)
       - name: Run ZAP baseline
         run: |
+          mkdir -p ${{ github.workspace }}/zap
+          chmod 777 ${{ github.workspace }}/zap
           docker run --rm --network=host \
-            -v ${{ github.workspace }}:/zap/wrk/:rw \
+            -v ${{ github.workspace }}/zap:/zap/wrk/:rw \
             ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t http://localhost:3000 -r zap.html -J zap.json || true
+            zap-baseline.py -t http://localhost:3000 -r zap.html -J zap.json -I
+          echo "ZAP exit code: $?"
+          ls -la ${{ github.workspace }}/zap
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: zap-report
           path: |
-            zap.html
-            zap.json
+            zap/zap.html
+            zap/zap.json
 
   normalize:
     name: Normalize reports
