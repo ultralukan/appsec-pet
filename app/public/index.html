@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><title>appsec-pet</title></head>
+<body>
+<h1>appsec-pet — учебное уязвимое приложение</h1>
+<p>Endpoints для тестирования:</p>
+<ul>
+  <li><a href="/search?q=hello">/search?q= (Reflected XSS)</a></li>
+  <li><a href="/api/users/1">/api/users/1 (IDOR)</a></li>
+  <li><a href="/api/notes?userId=1">/api/notes?userId=1 (Stored XSS)</a></li>
+  <li><a href="/api/users?username=admin">/api/users?username= (инъекция)</a></li>
+  <li><a href="/redirect?url=https://example.com">/redirect?url= (Open Redirect)</a></li>
+  <li><a href="/health">/health</a></li>
+</ul>
+<p>Логин: <code>admin</code> / <code>admin123</code></p>
+</body>
+</html>

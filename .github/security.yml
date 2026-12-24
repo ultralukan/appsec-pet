@@ -1,0 +1,114 @@
+name: Security Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  sast:
+    name: SAST (Semgrep)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Semgrep
+        run: |
+          docker run --rm -v ${{ github.workspace }}:/src -w /src \
+            returntocorp/semgrep semgrep --config=auto --json --output=semgrep.json app/ || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-report
+          path: semgrep.json
+
+  secrets:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run gitleaks
+        run: |
+          docker run --rm -v ${{ github.workspace }}:/repo \
+            zricethezav/gitleaks:latest detect --source=/repo \
+            --report-format=json --report-path=/repo/gitleaks.json || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report
+          path: gitleaks.json
+
+  sca:
+    name: SCA (OSV-Scanner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install deps
+        run: |
+          cd app
+          npm install
+      - name: Run OSV-Scanner
+        run: |
+          docker run --rm -v ${{ github.workspace }}:/src -w /src \
+            ghcr.io/google/osv-scanner:latest \
+            --lockfile=app/package-lock.json --format=json > osv.json || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: osv-report
+          path: osv.json
+
+  dast:
+    name: DAST (ZAP baseline)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install and start app
+        run: |
+          cd app
+          npm install
+          npm start &
+          sleep 15
+      - name: Run ZAP baseline
+        run: |
+          docker run --rm --network=host \
+            -v ${{ github.workspace }}:/zap/wrk/:rw \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://localhost:3000 -r zap.html -J zap.json || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: zap-report
+          path: |
+            zap.html
+            zap.json
+
+  normalize:
+    name: Normalize reports
+    runs-on: ubuntu-latest
+    needs: [sast, secrets, sca, dast]
+    if: always()
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Copy reports
+        run: |
+          mkdir -p reports
+          cp artifacts/semgrep-report/semgrep.json . 2>/dev/null || true
+          cp artifacts/gitleaks-report/gitleaks.json . 2>/dev/null || true
+          cp artifacts/osv-report/osv.json . 2>/dev/null || true
+      - name: Run normalizer
+        run: python scripts/normalize_reports.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: normalized-reports
+          path: reports/normalized.csv

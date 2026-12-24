@@ -1,0 +1,13 @@
+{
+  "name": "appsec-pet",
+  "version": "1.0.0",
+  "description": "Учебное уязвимое приложение для демонстрации AppSec-навыков",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

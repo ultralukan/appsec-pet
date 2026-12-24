@@ -1,0 +1,7 @@
+node_modules/
+semgrep.json
+gitleaks.json
+osv.json
+zap.json
+zap.html
+reports/normalized.csv
